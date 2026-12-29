@@ -49,24 +49,33 @@ table { width: 100%; border-collapse: collapse; }
 th, td { padding: 11px 18px; text-align: left; border-top: 1px solid var(--line); }
 tr:first-child th { border-top: 0; }
 th { font-size: .88rem; color: var(--muted); }
-th:nth-child(n+3), td:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.best { color: var(--good); font-weight: 600; }
+th:nth-child(n+2), td:nth-child(n+2) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td small { display: block; color: var(--muted); font-size: .88rem; }
+.best td { background: var(--soft); }
+.best td:last-child { color: var(--good); font-weight: 600; }
+.steps { padding: 20px 22px; }
+.steps ol { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 6px; }
 footer { font-size: .92rem; color: var(--muted); display: grid; gap: 6px; }
 @media (max-width: 700px) {
   .top { grid-template-columns: 1fr; }
   .meter { border-right: 0; border-bottom: 1px solid var(--line); }
-  th, td { padding: 10px 12px; }
+  th, td { padding: 10px 5px; font-size: .88rem; }
+  td small { font-size: .8rem; }
+  th:nth-child(n+2) { white-space: normal; vertical-align: bottom; }
+  th:first-child, td:first-child { padding-left: 14px; }
+  th:last-child, td:last-child { padding-right: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { #needle { transition: none; } }
 </style>
 </head>
 <body>
-<p class="demo"><strong>Demonstração com dados fictícios.</strong> Nenhuma oferta desta página existe.</p>
+<p class="demo"><strong>Demonstração.</strong> As ofertas são exemplos inventados para mostrar como o programa funciona.</p>
+<p id="returned" class="demo" hidden><strong>Autorização concluída.</strong> Copie o endereço desta página, na barra do navegador, e cole no programa.</p>
 <header>
   <img src="logo.png" alt="">
   <div>
     <h1>PesaPreço</h1>
-    <p class="muted">O preço de verdade: por kg, por litro, por unidade.</p>
+    <p class="muted">Compara embalagens de tamanhos diferentes e mostra qual compra sai mais em conta.</p>
   </div>
 </header>
 <main>
@@ -85,14 +94,22 @@ footer { font-size: .92rem; color: var(--muted); display: grid; gap: 6px; }
     </div>
     <div class="need">
       <label>Preciso de <input id="amount" type="number" min="0.1" step="any"> <span id="unit"></span></label>
-      <div><p class="muted">Gastando o mínimo</p><p id="total"></p><p id="how"></p></div>
+      <div><p class="muted">A compra mais em conta</p><p id="total"></p><p id="how"></p><p id="tip" class="muted"></p></div>
     </div>
   </section>
   <section class="panel scroll"><table id="offers"></table></section>
+  <section class="panel steps">
+    <h2>Como funciona</h2>
+    <ol>
+      <li>A pessoa autoriza a própria conta do Mercado Livre, só para leitura.</li>
+      <li>O programa busca o produto no catálogo e lê nome, tamanho e preço das ofertas.</li>
+      <li>Converte tudo para kg, litro ou unidade e calcula quanto custa comprar a quantidade pedida.</li>
+      <li>Cada oferta leva à página dela no Mercado Livre, onde a compra é feita.</li>
+    </ol>
+  </section>
 </main>
 <footer>
-  <p><strong>O que ele faz:</strong> consulta produtos e ofertas, somente leitura, e compara embalagens de tamanhos diferentes para uso pessoal.</p>
-  <p><strong>O que ele não faz:</strong> não publica nem altera anúncios, não compra, não guarda dados de vendedores e não repassa informações a terceiros.</p>
+  <p><strong>Uso pessoal, somente leitura.</strong> Não publica nem altera anúncios, não compra, não guarda dados de vendedores e não repassa informações a terceiros.</p>
   <p>Projeto independente, sem vínculo com o Mercado Livre.</p>
 </footer>
 <script>
@@ -100,7 +117,7 @@ footer { font-size: .92rem; color: var(--muted); display: grid; gap: 6px; }
 // Oferta: nome, quantas embalagens, quanto há em cada uma (na unidade do produto) e preço.
 const PRODUCTS = {
   "Arroz": { unit: "kg", need: 5, offers: [["Arroz branco tipo 1", 1, 5, 27.9], ["Arroz branco tipo 1", 1, 1, 7.2], ["Arroz integral", 1, 1, 8.9], ["Arroz branco, fardo", 6, 5, 159], ["Arroz parboilizado", 1, 2, 13.4]] },
-  "Sabonete": { unit: "kg", need: 0.36, offers: [["Sabonete em barra", 1, .09, 3.9], ["Sabonete em barra, kit", 12, .09, 31.9], ["Sabonete hidratante, kit", 6, .085, 24.5], ["Sabonete vegetal", 1, .1, 9.8]] },
+  "Café": { unit: "kg", need: 1, offers: [["Café torrado e moído", 1, .5, 17.9], ["Café torrado e moído", 1, .25, 10.4], ["Café torrado e moído, kit", 4, .25, 36.9], ["Café em grãos", 1, 1, 49.9], ["Café gourmet", 1, .25, 19.8]] },
   "Água sanitária": { unit: "litro", need: 2, offers: [["Água sanitária", 1, 1, 5.9], ["Água sanitária", 1, 2, 8.7], ["Água sanitária, galão", 1, 5, 17.9]] },
   "Saco de lixo": { unit: "unidade", need: 60, offers: [["Saco 50 litros, rolo", 1, 30, 14.9], ["Saco 50 litros, pacote", 1, 100, 32.9], ["Saco 50 litros reforçado", 1, 50, 29.9]] },
 };
@@ -115,22 +132,29 @@ function size(packs, each, unit) {
   return `${packs > 1 ? `${packs} × ` : ""}${decimal.format(n)} ${name}`;
 }
 
+const amountOf = (n, unit) => `${decimal.format(n)} ${unit === "kg" ? "kg" : n === 1 ? unit : unit === "litro" ? "litros" : "unidades"}`;
+
 function render() {
-  const { unit, offers } = PRODUCTS[chosen], need = Number($("amount").value);
-  const rows = offers.map(([name, packs, each, price]) => ({ name, price, amount: packs * each, size: size(packs, each, unit), real: price / (packs * each) })).sort((a, b) => a.real - b.real);
-  const middle = rows.length % 2 ? rows[(rows.length - 1) / 2].real : (rows[rows.length / 2 - 1].real + rows[rows.length / 2].real) / 2;
-  const below = Math.round((1 - rows[0].real / middle) * 100);
-  $("needle").style.transform = `rotate(${Math.min(80, below * 3.2 - 40)}deg)`;
-  $("verdict").textContent = below >= 25 ? "Pechincha!" : below >= 10 ? "Bom preço" : "Tudo parecido";
-  $("why").textContent = `A melhor oferta sai ${below}% abaixo do preço do meio.`;
-  $("unit").textContent = unit === "unidade" ? "unidades" : unit === "litro" ? "litros" : unit;
-  const count = (row) => Math.max(1, Math.ceil(need / row.amount - 1e-9)), cost = (row) => count(row) * row.price;
-  const cheapest = need > 0 ? rows.reduce((a, b) => cost(b) < cost(a) ? b : a) : null;
-  $("total").textContent = cheapest ? brl.format(cost(cheapest)) : "–";
-  $("how").textContent = cheapest ? `${count(cheapest)} × ${cheapest.name}, ${cheapest.size}` : "Informe a quantidade.";
-  $("offers").replaceChildren(el("tr", {}, ...["Oferta", "Embalagem", "Preço", `Por ${unit}`].map((textContent) => el("th", { textContent }))),
-    ...rows.map((row, i) => el("tr", {}, el("td", { textContent: row.name }), el("td", { textContent: row.size }), el("td", { textContent: brl.format(row.price) }),
-      el("td", { className: i ? "" : "best", textContent: `${i ? "" : "✓ "}${brl.format(row.real)}` }))));
+  const { unit, offers } = PRODUCTS[chosen], typed = Number($("amount").value), need = typed > 0 ? typed : PRODUCTS[chosen].need;
+  const rows = offers.map(([name, packs, each, price]) => {
+    const amount = packs * each, count = Math.max(1, Math.ceil(need / amount - 1e-9));
+    return { name, price, amount, count, size: size(packs, each, unit), real: price / amount, cost: count * price };
+  }).sort((a, b) => a.cost - b.cost || a.real - b.real);
+  const [best] = rows, reals = rows.map((row) => row.real).sort((a, b) => a - b), half = reals.length >> 1;
+  const middle = reals.length % 2 ? reals[half] : (reals[half - 1] + reals[half]) / 2;
+  // O mostrador fala da compra recomendada, então muda junto com a quantidade.
+  const below = Math.round((1 - best.real / middle) * 100);
+  $("needle").style.transform = `rotate(${Math.max(-80, Math.min(80, below * 3.5))}deg)`;
+  $("verdict").textContent = below >= 15 ? "Pechincha!" : below >= 5 ? "Bom preço" : below > -5 ? "Na média" : "Salgado";
+  $("why").textContent = `${brl.format(best.real)} por ${unit}: ${below ? `${Math.abs(below)}% ${below > 0 ? "abaixo" : "acima"} do` : "igual ao"} preço do meio entre as ofertas.`;
+  $("unit").textContent = amountOf(2, unit).slice(2);
+  $("total").textContent = brl.format(best.cost);
+  $("how").textContent = `${best.count} × ${best.name}, ${best.size}`;
+  const bulk = rows.reduce((a, b) => b.real < a.real ? b : a);
+  $("tip").textContent = bulk.real < best.real - 0.005 ? `Levando ${amountOf(bulk.amount * bulk.count, unit)}, sai por ${brl.format(bulk.real)} por ${unit}.` : "";
+  $("offers").replaceChildren(el("tr", {}, ...["Oferta", "Preço", `Por ${unit}`, `Para ${amountOf(need, unit)}`].map((textContent) => el("th", { textContent }))),
+    ...rows.map((row, i) => el("tr", { className: i ? "" : "best" }, el("td", {}, row.name, el("small", { textContent: row.size })), el("td", { textContent: brl.format(row.price) }),
+      el("td", { textContent: brl.format(row.real) }), el("td", {}, `${i ? "" : "✓ "}${brl.format(row.cost)}`, el("small", { textContent: `${row.count} ${row.count === 1 ? "embalagem" : "embalagens"}` })))));
   document.querySelectorAll("#choices button").forEach((b) => b.setAttribute("aria-pressed", b.textContent === chosen));
 }
 
@@ -141,6 +165,7 @@ $("choices").append(...Object.keys(PRODUCTS).map((name) => el("button", { type: 
 } })));
 $("amount").value = PRODUCTS[chosen].need;
 $("amount").addEventListener("input", render);
+$("returned").hidden = !new URLSearchParams(location.search).has("code"); // volta do login
 render();
 </script>
 </body>
