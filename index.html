@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="PesaPreço: compara o preço por kg, litro ou unidade dos produtos da casa.">
+<title>PesaPreço</title>
+<link rel="icon" href="logo.png">
+<style>
+:root {
+  --bg: #f3f6f4; --surface: #fff; --ink: #16211d; --muted: #56645e; --line: #dbe3df;
+  --good: #11694f; --mid: #c9a227; --bad: #b5432f; --soft: #e4efea;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101513; --surface: #181f1c; --ink: #e9f0ec; --muted: #a2b0a9; --line: #2c3632;
+    --good: #6fcfae; --mid: #dcbc53; --bad: #ee8d79; --soft: #20332c;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, "Segoe UI", sans-serif; }
+.demo { margin: 0; padding: 8px 16px; background: var(--soft); text-align: center; font-size: .92rem; }
+header, main, footer { max-width: 960px; margin: auto; padding: 24px clamp(16px, 4vw, 32px); }
+header { display: flex; gap: 16px; align-items: center; }
+header img { width: 60px; height: 60px; border-radius: 14px; }
+h1 { margin: 0; font-size: 1.75rem; line-height: 1.15; letter-spacing: -.02em; }
+h2 { margin: 0 0 4px; font-size: 1.1rem; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+main { padding-top: 0; display: grid; gap: 16px; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; padding: 8px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer; }
+button:hover { background: var(--soft); }
+button[aria-pressed="true"] { background: var(--soft); border-color: var(--good); color: var(--good); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--good); outline-offset: 2px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.top { display: grid; grid-template-columns: 300px 1fr; }
+.meter { padding: 22px; text-align: center; border-right: 1px solid var(--line); }
+.meter svg { width: 100%; max-width: 240px; display: block; margin: auto; overflow: visible; }
+.meter path { fill: none; stroke-width: 16; }
+#needle { transform-origin: 100px 100px; transition: transform .6s cubic-bezier(.3, 1.4, .5, 1); }
+#verdict { font-size: 1.3rem; font-weight: 700; margin-top: 8px; }
+.need { padding: 22px; display: grid; gap: 14px; align-content: center; }
+.need label { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+input { font: inherit; width: 100px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+#total { font-size: 2rem; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 11px 18px; text-align: left; border-top: 1px solid var(--line); }
+tr:first-child th { border-top: 0; }
+th { font-size: .88rem; color: var(--muted); }
+th:nth-child(n+3), td:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.best { color: var(--good); font-weight: 600; }
+footer { font-size: .92rem; color: var(--muted); display: grid; gap: 6px; }
+@media (max-width: 700px) {
+  .top { grid-template-columns: 1fr; }
+  .meter { border-right: 0; border-bottom: 1px solid var(--line); }
+  th, td { padding: 10px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { #needle { transition: none; } }
+</style>
+</head>
+<body>
+<p class="demo"><strong>Demonstração com dados fictícios.</strong> Nenhuma oferta desta página existe.</p>
+<header>
+  <img src="logo.png" alt="">
+  <div>
+    <h1>PesaPreço</h1>
+    <p class="muted">O preço de verdade: por kg, por litro, por unidade.</p>
+  </div>
+</header>
+<main>
+  <div id="choices" class="choices" role="group" aria-label="Produto"></div>
+  <section class="panel top">
+    <div class="meter">
+      <svg viewBox="0 0 200 112" role="img" aria-labelledby="verdict">
+        <path d="M20 100 A80 80 0 0 1 60 30.7" stroke="var(--bad)"/>
+        <path d="M63 29 A80 80 0 0 1 137 29" stroke="var(--mid)"/>
+        <path d="M140 30.7 A80 80 0 0 1 180 100" stroke="var(--good)"/>
+        <g id="needle"><path d="M100 100 L100 38" stroke="var(--ink)" style="stroke-width:5;stroke-linecap:round"/></g>
+        <circle cx="100" cy="100" r="8" fill="var(--ink)"/>
+      </svg>
+      <p id="verdict"></p>
+      <p id="why" class="muted"></p>
+    </div>
+    <div class="need">
+      <label>Preciso de <input id="amount" type="number" min="0.1" step="any"> <span id="unit"></span></label>
+      <div><p class="muted">Gastando o mínimo</p><p id="total"></p><p id="how"></p></div>
+    </div>
+  </section>
+  <section class="panel scroll"><table id="offers"></table></section>
+</main>
+<footer>
+  <p><strong>O que ele faz:</strong> consulta produtos e ofertas, somente leitura, e compara embalagens de tamanhos diferentes para uso pessoal.</p>
+  <p><strong>O que ele não faz:</strong> não publica nem altera anúncios, não compra, não guarda dados de vendedores e não repassa informações a terceiros.</p>
+  <p>Projeto independente, sem vínculo com o Mercado Livre.</p>
+</footer>
+<script>
+"use strict";
+// Oferta: nome, quantas embalagens, quanto há em cada uma (na unidade do produto) e preço.
+const PRODUCTS = {
+  "Arroz": { unit: "kg", need: 5, offers: [["Arroz branco tipo 1", 1, 5, 27.9], ["Arroz branco tipo 1", 1, 1, 7.2], ["Arroz integral", 1, 1, 8.9], ["Arroz branco, fardo", 6, 5, 159], ["Arroz parboilizado", 1, 2, 13.4]] },
+  "Sabonete": { unit: "kg", need: 0.36, offers: [["Sabonete em barra", 1, .09, 3.9], ["Sabonete em barra, kit", 12, .09, 31.9], ["Sabonete hidratante, kit", 6, .085, 24.5], ["Sabonete vegetal", 1, .1, 9.8]] },
+  "Água sanitária": { unit: "litro", need: 2, offers: [["Água sanitária", 1, 1, 5.9], ["Água sanitária", 1, 2, 8.7], ["Água sanitária, galão", 1, 5, 17.9]] },
+  "Saco de lixo": { unit: "unidade", need: 60, offers: [["Saco 50 litros, rolo", 1, 30, 14.9], ["Saco 50 litros, pacote", 1, 100, 32.9], ["Saco 50 litros reforçado", 1, 50, 29.9]] },
+};
+const $ = (id) => document.getElementById(id);
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
+const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children); return node; };
+let chosen = Object.keys(PRODUCTS)[0];
+
+function size(packs, each, unit) {
+  const [n, name] = unit === "unidade" ? [each, "unidades"] : each < 1 ? [each * 1000, unit === "kg" ? "g" : "ml"] : [each, unit === "kg" ? "kg" : each === 1 ? "litro" : "litros"];
+  return `${packs > 1 ? `${packs} × ` : ""}${decimal.format(n)} ${name}`;
+}
+
+function render() {
+  const { unit, offers } = PRODUCTS[chosen], need = Number($("amount").value);
+  const rows = offers.map(([name, packs, each, price]) => ({ name, price, amount: packs * each, size: size(packs, each, unit), real: price / (packs * each) })).sort((a, b) => a.real - b.real);
+  const middle = rows.length % 2 ? rows[(rows.length - 1) / 2].real : (rows[rows.length / 2 - 1].real + rows[rows.length / 2].real) / 2;
+  const below = Math.round((1 - rows[0].real / middle) * 100);
+  $("needle").style.transform = `rotate(${Math.min(80, below * 3.2 - 40)}deg)`;
+  $("verdict").textContent = below >= 25 ? "Pechincha!" : below >= 10 ? "Bom preço" : "Tudo parecido";
+  $("why").textContent = `A melhor oferta sai ${below}% abaixo do preço do meio.`;
+  $("unit").textContent = unit === "unidade" ? "unidades" : unit === "litro" ? "litros" : unit;
+  const count = (row) => Math.max(1, Math.ceil(need / row.amount - 1e-9)), cost = (row) => count(row) * row.price;
+  const cheapest = need > 0 ? rows.reduce((a, b) => cost(b) < cost(a) ? b : a) : null;
+  $("total").textContent = cheapest ? brl.format(cost(cheapest)) : "–";
+  $("how").textContent = cheapest ? `${count(cheapest)} × ${cheapest.name}, ${cheapest.size}` : "Informe a quantidade.";
+  $("offers").replaceChildren(el("tr", {}, ...["Oferta", "Embalagem", "Preço", `Por ${unit}`].map((textContent) => el("th", { textContent }))),
+    ...rows.map((row, i) => el("tr", {}, el("td", { textContent: row.name }), el("td", { textContent: row.size }), el("td", { textContent: brl.format(row.price) }),
+      el("td", { className: i ? "" : "best", textContent: `${i ? "" : "✓ "}${brl.format(row.real)}` }))));
+  document.querySelectorAll("#choices button").forEach((b) => b.setAttribute("aria-pressed", b.textContent === chosen));
+}
+
+$("choices").append(...Object.keys(PRODUCTS).map((name) => el("button", { type: "button", textContent: name, onclick: () => {
+  chosen = name;
+  $("amount").value = PRODUCTS[name].need;
+  render();
+} })));
+$("amount").value = PRODUCTS[chosen].need;
+$("amount").addEventListener("input", render);
+render();
+</script>
+</body>
+</html>
